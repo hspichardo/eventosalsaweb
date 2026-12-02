@@ -25,7 +25,9 @@
                         "inlineStyleLanguage": "scss",
                         "aot": true,
                         "allowedCommonJsDependencies": [
-                            "xlsx"
+                            "xlsx",
+                            "crypto-js",
+                            "jsqr"
                         ],
                         "assets": [
                             "src/assets",

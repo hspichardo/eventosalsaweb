@@ -21,6 +21,7 @@ import { FormComponent } from '../form/form.component';
 import { AppendBenefitsComponent } from '../benefits/appendBenefits/appendBenefits.component';
 import { SuccessRegisterComponent } from '../successRegister/successRegister.component';
 import { ReportsComponent } from '../reports/reports.component';
+import { QrScannerComponent } from '../qrScanner/qrScanner.component';
 
 @NgModule({
     imports: [
@@ -39,6 +40,7 @@ import { ReportsComponent } from '../reports/reports.component';
                     {path: 'acreditaciones', component: AccreditationComponent, canActivate:[CheckLoginGuard]},
                     {path: 'clientes', component: ClientComponent, canActivate:[CheckLoginGuard]},
                     {path: 'reportes', component: ReportsComponent, canActivate:[CheckLoginGuard]},
+                    {path: 'escaner_qr', component: QrScannerComponent, canActivate:[CheckLoginGuard]},
                 ]
             },
             {path: 'form/:key', component: FormComponent},

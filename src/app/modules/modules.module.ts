@@ -35,9 +35,12 @@ import { AccreditationComponent } from './accreditations/accreditations.componen
 import { ClientComponent } from './client/client.component';
 import { AppendBenefitsComponent } from './benefits/appendBenefits/appendBenefits.component';
 import { TooltipModule } from 'primeng/tooltip';
+import { TagModule } from 'primeng/tag';
+import { DividerModule } from 'primeng/divider';
 import { TicketsService } from '../demo/service/ticketService';
 import { PersonService } from '../demo/service/personService';
 import { ReportsComponent } from './reports/reports.component';
+import { QrScannerComponent } from './qrScanner/qrScanner.component';
 @NgModule({
     imports: [
         CommonModule,
@@ -58,7 +61,9 @@ import { ReportsComponent } from './reports/reports.component';
         InputNumberModule,
         PanelModule,
         MultiSelectModule,
-        TooltipModule
+        TooltipModule,
+        TagModule,
+        DividerModule
     ],
   declarations: [
 		CertificateComponent,
@@ -74,7 +79,8 @@ import { ReportsComponent } from './reports/reports.component';
     createAccountComponent,
     ClientComponent,
     AppendBenefitsComponent,
-    ReportsComponent
+    ReportsComponent,
+    QrScannerComponent
   ],
   exports:[
   ],

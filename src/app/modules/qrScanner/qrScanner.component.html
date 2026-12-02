@@ -1,0 +1,425 @@
+<div class="grid">
+    <div class="col-12">
+        <div class="card px-4 py-5 md:px-6">
+            <p-toast></p-toast>
+
+            <div class="flex flex-column md:flex-row md:justify-content-between md:align-items-center mb-4 gap-3">
+                <div>
+                    <h5 class="m-0">Escáner de QR de Acreditación</h5>
+                    <p class="text-600 mt-1 mb-0">
+                        Escanee el código QR de invitación generado por el sistema para descifrar y verificar su información.
+                    </p>
+                </div>
+
+                <div class="flex align-items-center gap-2 flex-wrap">
+                    <button
+                        *ngIf="!cameraActive"
+                        pButton
+                        pRipple
+                        type="button"
+                        label="Iniciar cámara"
+                        icon="pi pi-camera"
+                        class="p-button-primary"
+                        [disabled]="cameraLoading"
+                        (click)="startCamera()">
+                    </button>
+
+                    <button
+                        *ngIf="cameraActive && !scanning"
+                        pButton
+                        pRipple
+                        type="button"
+                        label="Escanear otro QR"
+                        icon="pi pi-refresh"
+                        class="p-button-success"
+                        (click)="resumeScanning()">
+                    </button>
+
+                    <button
+                        *ngIf="cameraActive"
+                        pButton
+                        pRipple
+                        type="button"
+                        label="Detener cámara"
+                        icon="pi pi-times"
+                        class="p-button-danger p-button-outlined"
+                        (click)="stopCamera()">
+                    </button>
+
+                    <input
+                        #fileInput
+                        type="file"
+                        accept="image/*"
+                        class="hidden-file-input"
+                        (change)="onFileSelected($event)" />
+
+                    <button
+                        pButton
+                        pRipple
+                        type="button"
+                        label="Subir imagen QR"
+                        icon="pi pi-upload"
+                        class="p-button-secondary p-button-outlined"
+                        (click)="fileInput.click()">
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid">
+                <!-- Columna izquierda: Cámara y entrada manual -->
+                <div class="col-12 lg:col-6">
+                    <div class="surface-card border-1 surface-border border-round p-4 h-full">
+                        <div class="flex flex-column sm:flex-row sm:justify-content-between sm:align-items-center gap-2 mb-3">
+                            <span class="font-semibold text-900 flex align-items-center gap-2">
+                                <i class="pi pi-qrcode text-primary"></i>
+                                Lector por cámara
+                            </span>
+
+                            <p-dropdown
+                                *ngIf="availableCameras.length > 0"
+                                [options]="availableCameras"
+                                [(ngModel)]="selectedCameraId"
+                                optionLabel="label"
+                                optionValue="deviceId"
+                                placeholder="Seleccionar cámara"
+                                styleClass="w-full sm:w-16rem"
+                                (onChange)="onCameraChange()">
+                            </p-dropdown>
+                        </div>
+
+                        <div class="scanner-viewport mb-3" [class.scanner-viewport--active]="cameraActive">
+                            <video
+                                #videoElement
+                                class="scanner-video"
+                                [class.hidden]="!cameraActive"
+                                playsinline
+                                muted>
+                            </video>
+                            <canvas #canvasElement class="hidden-canvas"></canvas>
+
+                            <div *ngIf="cameraActive && scanning" class="scanner-overlay">
+                                <div class="scanner-frame">
+                                    <span class="scanner-line"></span>
+                                </div>
+                                <span class="scanner-hint">Apunte el código QR dentro del recuadro</span>
+                            </div>
+
+                            <div *ngIf="cameraActive && !scanning" class="scanner-paused-badge">
+                                <i class="pi pi-check-circle mr-2"></i>
+                                Lectura capturada
+                            </div>
+
+                            <div *ngIf="!cameraActive" class="scanner-placeholder">
+                                <i class="pi pi-camera text-5xl text-400 mb-3"></i>
+                                <p class="text-600 font-medium m-0 mb-2" *ngIf="!cameraLoading && !cameraError">
+                                    La cámara está desactivada
+                                </p>
+                                <p class="text-600 font-medium m-0" *ngIf="cameraLoading">
+                                    Iniciando cámara...
+                                </p>
+                                <p class="text-red-500 text-sm m-0 px-3 text-center" *ngIf="cameraError">
+                                    {{ cameraError }}
+                                </p>
+                                <button
+                                    *ngIf="!cameraLoading"
+                                    pButton
+                                    pRipple
+                                    type="button"
+                                    label="Activar cámara"
+                                    icon="pi pi-camera"
+                                    class="p-button-sm mt-3"
+                                    (click)="startCamera()">
+                                </button>
+                            </div>
+                        </div>
+
+                        <p-divider align="left">
+                            <span class="text-xs text-500 uppercase font-semibold">O ingresar texto cifrado</span>
+                        </p-divider>
+
+                        <div class="flex flex-column gap-2">
+                            <textarea
+                                pInputTextarea
+                                [(ngModel)]="manualPayload"
+                                rows="3"
+                                placeholder="Pegue aquí el texto cifrado del QR (ej: U2FsdGVkX1...)"
+                                class="w-full font-mono text-sm"
+                                (keydown.enter)="$event.preventDefault(); decodeManualPayload()">
+                            </textarea>
+                            <div class="flex justify-content-end gap-2">
+                                <button
+                                    *ngIf="manualPayload || currentResult"
+                                    pButton
+                                    pRipple
+                                    type="button"
+                                    label="Limpiar"
+                                    icon="pi pi-eraser"
+                                    class="p-button-text p-button-secondary p-button-sm"
+                                    (click)="clearResult()">
+                                </button>
+                                <button
+                                    pButton
+                                    pRipple
+                                    type="button"
+                                    label="Descifrar texto"
+                                    icon="pi pi-lock-open"
+                                    class="p-button-sm"
+                                    [disabled]="!manualPayload.trim()"
+                                    (click)="decodeManualPayload()">
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Columna derecha: Resultado descifrado -->
+                <div class="col-12 lg:col-6">
+                    <div class="surface-card border-1 surface-border border-round p-4 h-full flex flex-column">
+                        <div class="flex justify-content-between align-items-center mb-3">
+                            <span class="font-semibold text-900 flex align-items-center gap-2">
+                                <i class="pi pi-id-card text-primary"></i>
+                                Información descifrada del QR
+                            </span>
+
+                            <p-tag
+                                *ngIf="currentResult?.status === 'valid'"
+                                severity="success"
+                                value="Acreditación Válida"
+                                icon="pi pi-check-circle">
+                            </p-tag>
+                            <p-tag
+                                *ngIf="currentResult?.status === 'vcard'"
+                                severity="info"
+                                value="QR de Contacto (vCard)"
+                                icon="pi pi-info-circle">
+                            </p-tag>
+                            <p-tag
+                                *ngIf="currentResult?.status === 'invalid'"
+                                severity="danger"
+                                value="QR Inválido"
+                                icon="pi pi-times-circle">
+                            </p-tag>
+                        </div>
+
+                        <!-- Sin resultado aún -->
+                        <div
+                            *ngIf="!currentResult"
+                            class="flex-grow-1 flex flex-column align-items-center justify-content-center text-center py-6">
+                            <i class="pi pi-qrcode text-6xl text-300 mb-3"></i>
+                            <h6 class="m-0 mb-2 text-700">Esperando lectura de código QR</h6>
+                            <p class="m-0 text-500 text-sm max-w-22rem">
+                                Active la cámara, suba una imagen o pegue el contenido cifrado del QR para mostrar los datos de persona, acreditación y beneficios.
+                            </p>
+                        </div>
+
+                        <!-- Resultado válido de invitación -->
+                        <div *ngIf="currentResult?.status === 'valid' && currentResult.invitation" class="flex flex-column gap-3">
+                            <div class="result-banner result-banner--success">
+                                <i class="pi pi-check-circle text-3xl text-green-600"></i>
+                                <div>
+                                    <div class="font-bold text-green-800 text-lg">Acreditación verificada</div>
+                                    <div class="text-xs text-green-700">
+                                        Origen: {{ getSourceLabel(currentResult.source) }} · {{ currentResult.scannedAt | date:'dd/MM/yyyy HH:mm:ss' }}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="info-tile">
+                                <div class="info-tile__icon bg-blue-50 text-blue-600">
+                                    <i class="pi pi-user text-xl"></i>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="text-xs uppercase font-semibold text-500 mb-1">Persona</div>
+                                    <div class="text-xl font-bold text-900">
+                                        {{ currentResult.invitation.person || 'N/A' }}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="info-tile">
+                                <div class="info-tile__icon bg-purple-50 text-purple-600">
+                                    <i class="pi pi-id-card text-xl"></i>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="text-xs uppercase font-semibold text-500 mb-1">Acreditación</div>
+                                    <div class="text-lg font-semibold text-900">
+                                        {{ currentResult.invitation.accreditation || 'N/A' }}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="info-tile">
+                                <div class="info-tile__icon bg-amber-50 text-amber-600">
+                                    <i class="pi pi-star text-xl"></i>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="text-xs uppercase font-semibold text-500 mb-1">Beneficios</div>
+                                    <div class="text-base font-medium text-900 white-space-pre-line">
+                                        {{ currentResult.invitation.benefits || 'N/A' }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Resultado vCard -->
+                        <div *ngIf="currentResult?.status === 'vcard'" class="flex flex-column gap-3">
+                            <div class="result-banner result-banner--info">
+                                <i class="pi pi-info-circle text-3xl text-blue-600"></i>
+                                <div>
+                                    <div class="font-bold text-blue-800">QR de contacto (vCard)</div>
+                                    <div class="text-sm text-blue-700">{{ currentResult.errorMessage }}</div>
+                                </div>
+                            </div>
+
+                            <div class="surface-100 border-round p-3 flex flex-column gap-2" *ngIf="currentResult.vcard">
+                                <div *ngIf="currentResult.vcard.fullName">
+                                    <span class="font-semibold text-700">Nombre: </span>
+                                    <span>{{ currentResult.vcard.fullName }}</span>
+                                </div>
+                                <div *ngIf="currentResult.vcard.phone">
+                                    <span class="font-semibold text-700">Teléfono: </span>
+                                    <span>{{ currentResult.vcard.phone }}</span>
+                                </div>
+                                <div *ngIf="currentResult.vcard.email">
+                                    <span class="font-semibold text-700">Email: </span>
+                                    <span>{{ currentResult.vcard.email }}</span>
+                                </div>
+                                <div *ngIf="currentResult.vcard.organization">
+                                    <span class="font-semibold text-700">Institución: </span>
+                                    <span>{{ currentResult.vcard.organization }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Resultado inválido -->
+                        <div *ngIf="currentResult?.status === 'invalid'" class="flex flex-column gap-3">
+                            <div class="result-banner result-banner--error">
+                                <i class="pi pi-times-circle text-3xl text-red-600"></i>
+                                <div>
+                                    <div class="font-bold text-red-800">No se pudo descifrar el QR</div>
+                                    <div class="text-sm text-red-700">{{ currentResult.errorMessage }}</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Detalles técnicos: payload cifrado y JSON -->
+                        <div *ngIf="currentResult" class="mt-4 pt-3 border-top-1 surface-border">
+                            <div class="flex justify-content-between align-items-center mb-2">
+                                <button
+                                    pButton
+                                    type="button"
+                                    class="p-button-text p-button-sm p-0"
+                                    [icon]="showTechnicalDetails ? 'pi pi-chevron-up' : 'pi pi-chevron-down'"
+                                    [label]="showTechnicalDetails ? 'Ocultar datos técnicos' : 'Ver payload cifrado y JSON'"
+                                    (click)="showTechnicalDetails = !showTechnicalDetails">
+                                </button>
+                            </div>
+
+                            <div *ngIf="showTechnicalDetails" class="flex flex-column gap-3 mt-2">
+                                <div>
+                                    <div class="flex justify-content-between align-items-center mb-1">
+                                        <span class="text-xs font-semibold text-600 uppercase">Contenido cifrado del QR</span>
+                                        <button
+                                            pButton
+                                            type="button"
+                                            icon="pi pi-copy"
+                                            class="p-button-text p-button-xs"
+                                            pTooltip="Copiar contenido cifrado"
+                                            (click)="copyText(currentResult.rawPayload, 'Contenido cifrado')">
+                                        </button>
+                                    </div>
+                                    <pre class="code-box m-0">{{ currentResult.rawPayload }}</pre>
+                                </div>
+
+                                <div *ngIf="currentResult.decryptedJson">
+                                    <div class="flex justify-content-between align-items-center mb-1">
+                                        <span class="text-xs font-semibold text-600 uppercase">JSON descifrado</span>
+                                        <button
+                                            pButton
+                                            type="button"
+                                            icon="pi pi-copy"
+                                            class="p-button-text p-button-xs"
+                                            pTooltip="Copiar JSON"
+                                            (click)="copyText(currentResult.decryptedJson, 'JSON descifrado')">
+                                        </button>
+                                    </div>
+                                    <pre class="code-box m-0">{{ currentResult.decryptedJson }}</pre>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Historial reciente -->
+            <div *ngIf="scanHistory.length > 0" class="mt-4">
+                <div class="flex justify-content-between align-items-center mb-3">
+                    <h6 class="m-0">Lecturas recientes en esta sesión ({{ scanHistory.length }})</h6>
+                    <button
+                        pButton
+                        pRipple
+                        type="button"
+                        label="Limpiar historial"
+                        icon="pi pi-trash"
+                        class="p-button-text p-button-danger p-button-sm"
+                        (click)="clearHistory()">
+                    </button>
+                </div>
+
+                <p-table
+                    [value]="scanHistory"
+                    responsiveLayout="scroll"
+                    [rows]="5"
+                    [paginator]="scanHistory.length > 5">
+                    <ng-template pTemplate="header">
+                        <tr>
+                            <th>Hora</th>
+                            <th>Estado</th>
+                            <th>Persona</th>
+                            <th>Acreditación</th>
+                            <th>Beneficios</th>
+                            <th>Origen</th>
+                            <th style="width: 6rem">Acción</th>
+                        </tr>
+                    </ng-template>
+                    <ng-template pTemplate="body" let-item>
+                        <tr>
+                            <td>{{ item.scannedAt | date:'HH:mm:ss' }}</td>
+                            <td>
+                                <p-tag
+                                    *ngIf="item.status === 'valid'"
+                                    severity="success"
+                                    value="Válido">
+                                </p-tag>
+                                <p-tag
+                                    *ngIf="item.status === 'vcard'"
+                                    severity="info"
+                                    value="vCard">
+                                </p-tag>
+                                <p-tag
+                                    *ngIf="item.status === 'invalid'"
+                                    severity="danger"
+                                    value="Inválido">
+                                </p-tag>
+                            </td>
+                            <td>{{ item.invitation?.person || item.vcard?.fullName || '-' }}</td>
+                            <td>{{ item.invitation?.accreditation || '-' }}</td>
+                            <td>{{ item.invitation?.benefits || '-' }}</td>
+                            <td>{{ getSourceLabel(item.source) }}</td>
+                            <td>
+                                <button
+                                    pButton
+                                    type="button"
+                                    icon="pi pi-eye"
+                                    class="p-button-rounded p-button-text p-button-sm"
+                                    pTooltip="Ver detalle"
+                                    (click)="selectHistoryItem(item)">
+                                </button>
+                            </td>
+                        </tr>
+                    </ng-template>
+                </p-table>
+            </div>
+        </div>
+    </div>
+</div>

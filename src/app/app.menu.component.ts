@@ -30,6 +30,9 @@ export class AppMenuComponent implements OnInit {
                 label: 'Reportes', icon: 'pi pi-fw pi-chart-bar', routerLink: ['/reportes'],
             },
             {
+                label: 'Escáner QR', icon: 'pi pi-fw pi-qrcode', routerLink: ['/escaner_qr'],
+            },
+            {
                 label: 'Beneficios', icon: 'pi pi-fw pi-briefcase',
                 items: [
                     {label: 'Listar beneficios', icon: 'pi pi-fw pi-briefcase', routerLink: ['/beneficios']},
